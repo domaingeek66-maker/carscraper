@@ -1,0 +1,15 @@
+{
+  "maxConcurrent": 4,
+  "filters": [
+    {
+      "merk": "volkswagen",
+      "model": "golf",
+      "brandstof": "benzine",
+      "prijsMin": 5000,
+      "prijsMax": 15000,
+      "jaarMin": 2015,
+      "kmMax": 150000
+    }
+  ]
+}
+

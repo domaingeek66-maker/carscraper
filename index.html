@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Car Scraper Dashboard</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d27;
+      --bg3: #22263a;
+      --border: #2e3352;
+      --text: #e8eaf6;
+      --muted: #8892b0;
+      --blue: #4f8ef7;
+      --blue-dim: #1e3a6e;
+      --green: #4caf82;
+      --green-dim: #1a3d2e;
+      --red: #e05c5c;
+      --red-dim: #3d1a1a;
+      --amber: #f0a500;
+      --amber-dim: #3d2c00;
+      --purple: #9c6fde;
+      --radius: 10px;
+      --shadow: 0 4px 24px rgba(0, 0, 0, .4);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* ── Login Overlay ───────────────────────────── */
+    .auth-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(135deg, #0f1117 0%, #1a1d27 50%, #0f1117 100%);
+      z-index: 99999; display: flex; align-items: center; justify-content: center;
+      animation: authBg 8s ease infinite;
+      background-size: 400% 400%;
+    }
+    @keyframes authBg { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .auth-box {
+      width: 400px; max-width: 90vw; background: var(--bg2);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 40px 32px; box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    }
+    .auth-box h1 { font-size: 24px; margin-bottom: 4px; }
+    .auth-box .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+    .auth-box input {
+      width: 100%; padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 14px; margin-bottom: 12px;
+      outline: none; transition: border .2s;
+    }
+    .auth-box input:focus { border-color: var(--blue); }
+    .auth-box .btn-auth {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      background: var(--blue); color: #fff; font-size: 15px;
+      font-weight: 600; cursor: pointer; margin-top: 8px;
+      transition: opacity .2s;
+    }
+    .auth-box .btn-auth:hover { opacity: .9; }
+    .auth-box .btn-auth:disabled { opacity: .5; cursor: not-allowed; }
+    .auth-box .auth-switch {
+      text-align: center; margin-top: 16px; color: var(--muted); font-size: 13px;
+    }
+    .auth-box .auth-switch a {
+      color: var(--blue); cursor: pointer; text-decoration: none;
+    }
+    .auth-error { color: var(--red); font-size: 13px; margin-bottom: 8px; min-height: 20px; }
+
+    /* ── Sidebar ─────────────────────────────────── */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 220px;
+      min-width: 220px;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .logo {
+      padding: 20px 16px 16px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--blue);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav {
+      padding: 12px 8px;
+      flex: 1;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--muted);
+      font-weight: 500;
+      transition: all .15s;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .nav-item:hover {
+      background: var(--bg3);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: var(--blue-dim);
+      color: var(--blue);
+    }
+
+    .nav-item .icon {
+      font-size: 16px;
+      width: 20px;
+      text-align: center;
+    }
+
+    .scraper-status-badge {
+      margin: 0 8px 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .scraper-status-badge .label {
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .scraper-status-badge .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.online {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .status-dot.stopped {
+      background: var(--red);
+    }
+
+    .status-dot.unknown {
+      background: var(--muted);
+    }
+
+    .sidebar-btns {
+      display: flex;
+      gap: 6px;
+      padding: 0 8px 16px;
+    }
+
+    .btn-sm {
+      flex: 1;
+      padding: 7px 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all .15s;
+    }
+
+    .btn-start {
+      background: var(--green-dim);
+      color: var(--green);
+    }
+
+    .btn-start:hover {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .btn-stop {
+      background: var(--red-dim);
+      color: var(--red);
+    }
+
+    .btn-stop:hover {
+      background: var(--red);
+      color: #fff;
+    }
+
+    /* ── Main ────────────────────────────────────── */
+    .main {
+      flex: 1;
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar h1 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      opacity: .85;
+    }
+
+    .btn-secondary {
+      background: var(--bg3);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--border);
+    }
+
+    .btn-danger {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid var(--red-dim);
+    }
+
+    .btn-danger:hover {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .content {
+      padding: 24px;
+    }
+
+    /* ── Stat cards ──────────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    .stat-card .num {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-card .lbl {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat-card.blue .num {
+      color: var(--blue);
+    }
+
+    .stat-card.green .num {
+      color: var(--green);
+    }
+
+    .stat-card.amber .num {
+      color: var(--amber);
+    }
+
+    .stat-card.purple .num {
+      color: var(--purple);
+    }
+
+    /* ── Filters ─────────────────────────────────── */
+    .filter-bar {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 20px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .filter-group label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    input,
+    select {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--blue);
+    }
+
+    input[type="number"] {
+      width: 100px;
+    }
+
+    input[type="text"] {
+      width: 130px;
+    }
+
+    select {
+      width: 150px;
+    }
+
+    /* ── Ad tabel ────────────────────────────────── */
+    .table-wrap {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .table-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      padding: 16px;
+    }
+
+    .item-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform .15s, border-color .15s;
+      position: relative;
+    }
+
+    .item-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--blue);
+    }
+
+    .item-card.gezien {
+      opacity: .55;
+    }
+
+    .item-card.favoriet {
+      border-color: var(--amber);
+    }
+
+    .item-img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      background: var(--bg2);
+      display: block;
+    }
+
+    .item-img-placeholder {
+      width: 100%;
+      height: 160px;
+      background: var(--bg2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      color: var(--muted);
+    }
+
+    .item-body {
+      padding: 12px;
+    }
+
+    .item-titel {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .item-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg2);
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .tag {
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag-prijs {
+      background: var(--green-dim);
+      color: var(--green);
+    }
+
+    .tag-jaar {
+      background: var(--bg2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .tag-km {
+      background: var(--bg2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .tag-mp {
+      background: var(--blue-dim);
+      color: var(--blue);
+    }
+
+    .tag-as-nl {
+      background: var(--purple)+'22';
+      color: var(--purple);
+    }
+
+    .tag-as-de {
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .tag-kenteken {
+      background: var(--bg3);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-family: 'Courier New', monospace;
+      letter-spacing: 1px;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+
+    .tag-kenteken:hover {
+      background: var(--blue-dim);
+      color: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .kenteken-check-btn {
+      color: var(--blue);
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 4px;
+      border: 1px solid var(--blue-dim);
+      border-radius: 4px;
+      background: var(--blue-dim);
+    }
+
+    .kenteken-info-pop {
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 11px;
+      box-shadow: var(--shadow);
+      display: none;
+      z-index: 20;
+      margin-bottom: 8px;
+    }
+
+    .item-card:hover .kenteken-info-pop {
+      display: block;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 2px;
+    }
+
+    .info-row span:last-child {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .item-btn {
+      flex: 1;
+      padding: 6px 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .item-btn:hover {
+      background: var(--bg3);
+      color: var(--text);
+    }
+
+    .item-btn.active-fav {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: var(--amber);
+    }
+
+    .item-btn.active-seen {
+      background: var(--blue-dim);
+      color: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .item-btn.delete-btn:hover {
+      background: var(--red-dim);
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    .item-link {
+      display: block;
+      padding: 7px 12px;
+      background: var(--blue-dim);
+      color: var(--blue);
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 8px;
+      transition: background .15s;
+    }
+
+    .item-link:hover {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .platform-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    /* ── Paginering ──────────────────────────────── */
+    .paginering {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pag-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .pag-btn:hover:not(:disabled) {
+      background: var(--blue-dim);
+      color: var(--blue);
+    }
+
+    .pag-btn:disabled {
+      opacity: .35;
+      cursor: default;
+    }
+
+    .pag-btn.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .pag-info {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* ── Tab panes ───────────────────────────────── */
+    .pane {
+      display: none;
+    }
+
+    .pane.active {
+      display: block;
+    }
+
+    /* ── Config editor ───────────────────────────── */
+    .config-section {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .config-section h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .filter-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .filter-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-field label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    .form-field input {
+      width: 100%;
+    }
+
+    .delete-filter {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: var(--red-dim);
+      color: var(--red);
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .delete-filter:hover {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .filter-urls {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .filter-urls-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 8px;
+    }
+
+    .filter-url-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .filter-url-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .filter-url-badge {
+      flex-shrink: 0;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .badge-mp {
+      background: var(--blue-dim);
+      color: var(--blue);
+    }
+
+    .badge-asnl {
+      background: #2a1f3d;
+      color: var(--purple);
+    }
+
+    .badge-asde {
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .badge-gp {
+      background: var(--green-dim);
+      color: var(--green);
+    }
+
+    .filter-url-link {
+      color: var(--muted);
+      word-break: break-all;
+      text-decoration: none;
+      transition: color .15s;
+    }
+
+    .filter-url-link:hover {
+      color: var(--text);
+    }
+
+    /* ── Logs ────────────────────────────────────── */
+    .log-box {
+      background: #0a0c12;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      max-height: 500px;
+      overflow-y: auto;
+      color: #a8d8a8;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* ── Scraper controls ────────────────────────── */
+    .scraper-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .scraper-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .scraper-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .scraper-info-item .lbl {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .scraper-info-item .val {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .scraper-btns {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Toast ───────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      background: var(--green);
+      color: #fff;
+      box-shadow: var(--shadow);
+      z-index: 999;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all .25s;
+    }
+
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    #toast.error {
+      background: var(--red);
+    }
+
+    /* ── Loading ─────────────────────────────────── */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      color: var(--muted);
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      color: var(--muted);
+      gap: 12px;
+    }
+
+    .empty .icon {
+      font-size: 48px;
+    }
+
+    /* ── Responsive: Tablet (≤900px) ─────────────── */
+    @media (max-width: 900px) {
+      .sidebar {
+        width: 60px;
+        min-width: 60px;
+      }
+
+      .nav-item span,
+      .logo span,
+      .scraper-status-badge .label,
+      .sidebar-btns .btn-sm span {
+        display: none;
+      }
+
+      .logo {
+        justify-content: center;
+        padding: 16px 8px;
+      }
+
+      .nav-item {
+        justify-content: center;
+      }
+
+      .item-grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .filter-bar {
+        gap: 8px;
+      }
+
+      .content {
+        padding: 16px;
+      }
+    }
+
+    /* ── Responsive: Mobile (≤700px) ────────────── */
+    @media (max-width: 700px) {
+
+      /* Layout: sidebar → bottom nav */
+      .layout {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        position: fixed;
+        bottom: 0;
+        top: auto;
+        left: 0;
+        right: 0;
+        width: 100% !important;
+        min-width: 100% !important;
+        height: auto !important;
+        flex-direction: row;
+        z-index: 100;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        background: var(--bg2);
+      }
+
+      .logo {
+        display: none;
+      }
+
+      .scraper-status-badge {
+        display: none;
+      }
+
+      .sidebar-btns {
+        display: none;
+      }
+
+      .nav {
+        display: flex;
+        flex-direction: row;
+        padding: 0;
+        width: 100%;
+        justify-content: space-around;
+      }
+
+      .nav-item {
+        flex: 1;
+        flex-direction: column;
+        padding: 10px 4px 12px;
+        border-radius: 0;
+        gap: 3px;
+        justify-content: center;
+        align-items: center;
+        font-size: 10px;
+      }
+
+      .nav-item .icon {
+        font-size: 18px;
+        width: auto;
+      }
+
+      .nav-item span {
+        display: block;
+        font-size: 10px;
+      }
+
+      /* Main content: account for bottom nav */
+      .main {
+        padding-bottom: 72px;
+      }
+
+      /* Topbar compact */
+      .topbar {
+        padding: 12px 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .topbar h1 {
+        font-size: 15px;
+      }
+
+      .topbar-right {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      /* Stat cards: 2 columns */
+      .stat-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .stat-card {
+        padding: 12px 14px;
+      }
+
+      .stat-card .num {
+        font-size: 24px;
+      }
+
+      /* Filter bar: stacked */
+      .filter-bar {
+        flex-direction: column;
+        padding: 12px;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .filter-group {
+        width: 100%;
+      }
+
+      .filter-group label {
+        font-size: 10px;
+      }
+
+      input,
+      select {
+        width: 100% !important;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+
+      .filter-bar .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 10px;
+      }
+
+      /* Content padding */
+      .content {
+        padding: 12px;
+      }
+
+      /* Ad cards: full width */
+      .item-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .item-card {
+        border-radius: 12px;
+      }
+
+      .item-img {
+        height: 180px;
+      }
+
+      .item-img-placeholder {
+        height: 180px;
+      }
+
+      .item-body {
+        padding: 14px;
+      }
+
+      .item-titel {
+        font-size: 14px;
+      }
+
+      .item-meta {
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+
+      .tag {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+
+      /* Bigger touch targets for buttons */
+      .item-link {
+        padding: 10px 14px;
+        font-size: 13px;
+        border-radius: 8px;
+      }
+
+      .item-actions {
+        gap: 8px;
+      }
+
+      .item-btn {
+        padding: 10px 6px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+
+      /* Table wrap */
+      .table-wrap {
+        border-radius: 12px;
+      }
+
+      .table-header {
+        padding: 12px 14px;
+        font-size: 12px;
+      }
+
+      /* Pagination */
+      .paginering {
+        padding: 14px 12px;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .pag-btn {
+        padding: 8px 14px;
+        font-size: 14px;
+      }
+
+      /* Scraper control page */
+      .scraper-card {
+        padding: 16px;
+      }
+
+      .scraper-card h3 {
+        font-size: 14px;
+      }
+
+      .scraper-info-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+
+      .scraper-btns {
+        flex-direction: column;
+      }
+
+      .scraper-btns .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 12px;
+      }
+
+      /* Config/filters page */
+      .config-section {
+        padding: 14px;
+      }
+
+      .filter-card {
+        padding: 14px;
+      }
+
+      .filter-card-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .form-field input {
+        width: 100%;
+        font-size: 14px;
+        padding: 10px;
+      }
+
+      .delete-filter {
+        top: 8px;
+        right: 8px;
+        padding: 6px 12px;
+      }
+
+      /* Logs */
+      .log-box {
+        font-size: 11px;
+        padding: 12px;
+        max-height: 400px;
+        line-height: 1.6;
+      }
+
+      /* General buttons */
+      .btn {
+        padding: 10px 16px;
+        font-size: 14px;
+      }
+    }
+
+    /* ── Responsive: Small phones (≤400px) ─────── */
+    @media (max-width: 400px) {
+      .stat-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .stat-card .num {
+        font-size: 20px;
+      }
+
+      .stat-card .lbl {
+        font-size: 10px;
+      }
+
+      .filter-card-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .scraper-info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .item-img {
+        height: 150px;
+      }
+
+      .item-img-placeholder {
+        height: 150px;
+      }
+
+      .nav-item span {
+        font-size: 9px;
+      }
+
+      .nav-item .icon {
+        font-size: 16px;
+      }
+
+      .topbar h1 {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+
+    <!-- ── Sidebar ──────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="logo">🚗 <span>Car Scraper</span></div>
+      <nav class="nav">
+        <button class="nav-item active" onclick="showPane('advertenties')">
+          <span class="icon">🏷️</span><span>Advertenties</span>
+        </button>
+        <button class="nav-item" onclick="showPane('scraper')">
+          <span class="icon">⚙️</span><span>Scraper</span>
+        </button>
+        <button class="nav-item" onclick="showPane('filters')">
+          <span class="icon">🔍</span><span>Zoekfilters</span>
+        </button>
+        <button class="nav-item" onclick="showPane('logs')">
+          <span class="icon">📋</span><span>Logs</span>
+        </button>
+        <button class="nav-item" onclick="showPane('profiel')">
+          <span class="icon">👤</span><span>Profiel</span>
+        </button>
+        <button class="nav-item" id="nav-admin" onclick="showPane('admin')" style="display:none">
+          <span class="icon">🔐</span><span>Admin</span>
+        </button>
+      </nav>
+      <div class="scraper-status-badge">
+        <div class="label">Scraper status</div>
+        <div class="status-row">
+          <div class="status-dot unknown" id="sidebar-dot"></div>
+          <span id="sidebar-status">Laden...</span>
+        </div>
+      </div>
+      <div class="sidebar-btns">
+        <button class="btn-sm btn-start" onclick="scraperActie('start')">▶ <span>Start</span></button>
+        <button class="btn-sm btn-stop" onclick="scraperActie('stop')">⏹ <span>Stop</span></button>
+      </div>
+      <div style="padding:8px 12px 16px;border-top:1px solid var(--border);margin-top:auto;">
+        <div id="sidebar-user" style="color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px;">—</div>
+        <button class="btn-sm" style="width:100%;background:var(--red-dim);color:var(--red);border:1px solid var(--red);cursor:pointer;" onclick="logUit()">🚪 <span>Uitloggen</span></button>
+      </div>
+    </aside>
+
+    <!-- ── Main ─────────────────────────────────── -->
+    <main class="main">
+
+      <!-- ADVERTENTIES -->
+      <div id="pane-advertenties" class="pane active">
+        <div class="topbar">
+          <h1>Advertenties</h1>
+          <div class="topbar-right">
+            <span id="realtime-status" style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;margin-right:12px;display:none;letter-spacing:0.5px;"></span>
+            <span id="last-updated" style="font-size:12px;color:var(--muted)"></span>
+            <button class="btn btn-secondary" onclick="laadAdvertenties()">↻ Verversen</button>
+          </div>
+        </div>
+        <div class="content">
+          <div class="stat-grid" id="stat-grid">
+            <div class="stat-card blue">
+              <div class="num" id="stat-totaal">—</div>
+              <div class="lbl">Totaal</div>
+            </div>
+            <div class="stat-card green">
+              <div class="num" id="stat-ongelezen">—</div>
+              <div class="lbl">Ongelezen</div>
+            </div>
+            <div class="stat-card amber">
+              <div class="num" id="stat-favorieten">—</div>
+              <div class="lbl">Favorieten</div>
+            </div>
+            <div class="stat-card purple">
+              <div class="num" id="stat-platforms">—</div>
+              <div class="lbl">Platforms</div>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label>Merk</label>
+              <input type="text" id="f-merk" placeholder="bijv. volkswagen" oninput="debounceFilter()">
+            </div>
+            <div class="filter-group">
+              <label>Platform</label>
+              <select id="f-platform" onchange="laadAdvertenties()">
+                <option value="">Alle platforms</option>
+                <option value="marktplaats">Marktplaats</option>
+                <option value="autoscout_nl">AutoScout24 NL</option>
+                <option value="autoscout_de">AutoScout24 DE</option>
+                <option value="gaspedaal">Gaspedaal.nl</option>
+                <option value="mobile-de">Mobile.de</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Status</label>
+              <select id="f-gezien" onchange="laadAdvertenties()">
+                <option value="">Alles</option>
+                <option value="false">Ongelezen</option>
+                <option value="true">Gezien</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Favoriet</label>
+              <select id="f-favoriet" onchange="laadAdvertenties()">
+                <option value="">Alles</option>
+                <option value="true">Alleen favorieten</option>
+                <option value="false">Geen favorieten</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Prijs min (€)</label>
+              <input type="number" id="f-prijs-min" placeholder="0" oninput="debounceFilter()">
+            </div>
+            <div class="filter-group">
+              <label>Prijs max (€)</label>
+              <input type="number" id="f-prijs-max" placeholder="50000" oninput="debounceFilter()">
+            </div>
+            <div class="filter-group">
+              <label>Sorteren op</label>
+              <select id="f-sorteer" onchange="laadAdvertenties()">
+                <option value="aangemaakt_op">Nieuwste eerst</option>
+                <option value="prijs">Prijs (laag-hoog)</option>
+                <option value="prijs-desc">Prijs (hoog-laag)</option>
+              </select>
+            </div>
+            <button class="btn btn-secondary" onclick="resetFilters()">✕ Reset</button>
+          </div>
+
+          <div class="table-wrap">
+            <div class="table-header">
+              <span id="result-count">Laden...</span>
+            </div>
+            <div id="item-container">
+              <div class="loading">
+                <div class="spinner"></div> Advertenties laden...
+              </div>
+            </div>
+            <div class="paginering" id="paginering"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCRAPER BEHEER -->
+      <div id="pane-scraper" class="pane">
+        <div class="topbar">
+          <h1>Scraper beheer</h1>
+        </div>
+        <div class="content">
+          <div class="scraper-card">
+            <h3>Status</h3>
+            <div class="scraper-info-grid">
+              <div class="scraper-info-item">
+                <div class="lbl">Status</div>
+                <div class="val" id="scraper-status-text">—</div>
+              </div>
+              <div class="scraper-info-item">
+                <div class="lbl">Geheugen</div>
+                <div class="val" id="scraper-mem">—</div>
+              </div>
+              <div class="scraper-info-item">
+                <div class="lbl">Herstarts</div>
+                <div class="val" id="scraper-restarts">—</div>
+              </div>
+              <div class="scraper-info-item">
+                <div class="lbl">Volgende run</div>
+                <div class="val" id="scraper-next">elke 5 min</div>
+              </div>
+            </div>
+            <div class="scraper-btns">
+              <button class="btn btn-primary" onclick="scraperActie('start')">▶ Starten / herstarten</button>
+              <button class="btn btn-danger" onclick="scraperActie('stop')">⏹ Stoppen</button>
+              <button class="btn btn-secondary" onclick="scraperActie('run-now')">⚡ Nu uitvoeren</button>
+              <button class="btn btn-secondary" onclick="laadScraperStatus()">↻ Verversen</button>
+            </div>
+          </div>
+
+          <div class="scraper-card">
+            <h3>⚡ Parallelle browsers</h3>
+            <p style="color:var(--muted);font-size:13px;margin-bottom:16px;line-height:1.5">
+              Hoeveel Playwright browsers tegelijk mogen draaien. Meer = sneller, maar kost meer RAM (~250 MB per browser).
+            </p>
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+              <input type="range" id="max-concurrent-slider" min="1" max="12" value="4"
+                oninput="updateMaxConcurrent(+this.value)"
+                style="flex:1;min-width:150px;accent-color:var(--blue);cursor:pointer">
+              <div style="display:flex;align-items:center;gap:8px">
+                <input type="number" id="max-concurrent-input" min="1" max="12" value="4"
+                  oninput="updateMaxConcurrent(+this.value)"
+                  style="width:64px;text-align:center;font-size:16px;font-weight:700">
+                <span style="color:var(--muted);font-size:13px">browsers</span>
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap">
+              <div style="padding:8px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);font-size:12px">
+                💾 Geschat RAM: <strong id="ram-estimate" style="color:var(--blue)">~1.0 GB</strong>
+              </div>
+              <div style="padding:8px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);font-size:12px">
+                📋 Taken per run: <strong id="tasks-per-run" style="color:var(--green)">—</strong>
+              </div>
+            </div>
+            <div style="margin-top:12px">
+              <button class="btn btn-primary" onclick="slaMaxConcurrentOp()">💾 Opslaan & herstarten</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="scraper-card" style="margin-top:16px;">
+          <h3>🔎 Marktplaats filter IDs updaten</h3>
+          <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-top:8px;">
+            Marktplaats gebruikt verborgen interne nummers (IDs) voor merken, modellen en brandstoftypes in de URLs. 
+            Draai dit script om de nieuwste nummers live van Marktplaats te plukken. 
+            <strong style="color:var(--amber);">Duurt ~5-10 minuten!</strong>
+          </p>
+          <div style="margin-top:16px;">
+            <button class="btn btn-secondary" onclick="startDiscovery()">▶ Start vernieuwing</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZOEKFILTERS -->
+      <div id="pane-filters" class="pane">
+        <div class="topbar">
+          <h1>Zoekfilters beheren</h1>
+          <div class="topbar-right">
+            <button class="btn btn-primary" onclick="slaConfigOp()">💾 Opslaan</button>
+          </div>
+        </div>
+        <div class="content">
+          <div class="config-section">
+            <h3>Actieve zoekfilters</h3>
+            <div id="filter-lijst"></div>
+            <button class="btn btn-secondary" onclick="voegFilterToe()">+ Nieuw filter toevoegen</button>
+          </div>
+          <div class="config-section" style="background:var(--amber-dim);border-color:var(--amber)">
+            <h3 style="color:var(--amber)">⚠ Let op</h3>
+            <p style="color:var(--muted);font-size:13px;line-height:1.6">
+              Na het opslaan van filters moet je de scraper herstarten via de Scraper-tab om de nieuwe filters te
+              activeren.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div id="pane-logs" class="pane">
+        <div class="topbar">
+          <h1>Scraper logs</h1>
+          <div class="topbar-right">
+            <button class="btn btn-secondary" onclick="laadLogs()">↻ Verversen</button>
+          </div>
+        </div>
+        <div class="content">
+          <div class="scraper-card">
+            <h3>Laatste 100 regels</h3>
+            <div class="log-box" id="log-box">Logs laden...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROFIEL -->
+      <div id="pane-profiel" class="pane">
+        <div class="topbar">
+          <h1>Profiel & Telegram</h1>
+          <div class="topbar-right">
+            <button class="btn btn-primary" onclick="slaProfielOp()">💾 Opslaan</button>
+          </div>
+        </div>
+        <div class="content">
+          <div class="config-section">
+            <h3>👤 Account</h3>
+            <div class="filter-card-grid" style="max-width:500px;">
+              <div class="form-field">
+                <label>Email</label>
+                <input type="text" id="profiel-email" disabled style="opacity:.6">
+              </div>
+              <div class="form-field">
+                <label>Naam</label>
+                <input type="text" id="profiel-naam" placeholder="Je naam">
+              </div>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <h3>🤖 Telegram Notificaties</h3>
+            <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:16px;">
+              Vul je Telegram bot token en chat ID in om notificaties te ontvangen als er nieuwe auto's worden gevonden.
+            </p>
+            <div class="filter-card-grid" style="max-width:500px;">
+              <div class="form-field" style="grid-column:1/-1;">
+                <label>Bot Token</label>
+                <input type="text" id="profiel-tg-token" placeholder="1234567890:ABCdefGhIJKlmNoPQRsTUVwxyz">
+              </div>
+              <div class="form-field" style="grid-column:1/-1;">
+                <label>Chat ID</label>
+                <input type="text" id="profiel-tg-chat" placeholder="123456789">
+              </div>
+            </div>
+            <div class="config-section" style="background:var(--blue-dim);border-color:var(--blue);margin-top:16px;">
+              <h3 style="color:var(--blue);font-size:14px;">💡 Hoe krijg ik mijn Chat ID?</h3>
+              <ol style="color:var(--muted);font-size:13px;line-height:1.8;padding-left:20px;margin-top:8px;">
+                <li>Open Telegram en ga naar <a href="https://t.me/Autozoeker_bot" target="_blank" style="color:var(--blue);">@Autozoeker_bot</a></li>
+                <li>Klik op <strong>Start</strong></li>
+                <li>Stuur een willekeurig bericht (bijv. "hoi")</li>
+                <li>Open deze link in je browser: <code>https://api.telegram.org/bot7561163645:AAEOtuRiT6jD6v0bDAD8L0YoqEKXjzQ1jlU/getUpdates</code></li>
+                <li>Zoek <code>"chat":{"id":</code> — dat getal is je <strong>Chat ID</strong></li>
+                <li>Vul het hierboven in en klik <strong>Opslaan</strong></li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <h3>🔔 Test notificatie</h3>
+            <p style="color:var(--muted);font-size:13px;margin-bottom:12px;">Stuur een testbericht naar je Telegram om te controleren of alles werkt.</p>
+            <button class="btn btn-secondary" id="test-tg-btn" onclick="testTelegram()">📤 Stuur testbericht</button>
+      </div>
+
+      <!-- ADMIN -->
+      <div id="pane-admin" class="pane">
+        <div class="topbar">
+          <h1>🔐 Admin Panel</h1>
+        </div>
+        <div class="content">
+          <div class="config-section">
+            <h3>🎟️ Uitnodigingscodes genereren</h3>
+            <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Maak codes aan die nieuwe gebruikers nodig hebben om te registreren.</p>
+            <div class="filter-card-grid" style="max-width:400px;">
+              <div class="form-field">
+                <label>Aantal codes</label>
+                <input type="number" id="invite-aantal" value="1" min="1" max="20">
+              </div>
+              <div class="form-field">
+                <label>Geldig (dagen, leeg = onbeperkt)</label>
+                <input type="number" id="invite-dagen" placeholder="∞">
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="genereerCodes()" style="margin-top:12px;">🎟️ Genereer codes</button>
+          </div>
+
+          <div class="config-section">
+            <h3>📋 Actieve codes</h3>
+            <div id="invite-lijst" style="font-size:13px;">Laden...</div>
+          </div>
+
+          <div class="config-section">
+            <h3>👥 Gebruikers</h3>
+            <div id="admin-users-lijst" style="font-size:13px;">Laden...</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Marktplaats Discovery Modal -->
+  <div id="discovery-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:9999;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:var(--bg2); border:1px solid var(--border); border-radius:12px; width:600px; max-width:100%; display:flex; flex-direction:column; overflow:hidden;">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--bg1);">
+        <h3 style="margin:0; font-size:16px;">🔍 Marktplaats ID Update</h3>
+        <span id="discovery-status" style="font-size:12px; padding:4px 8px; border-radius:4px; background:var(--green-dim); color:var(--green)">Bezig...</span>
+      </div>
+      <div style="padding:20px; flex:1; max-height:400px; overflow-y:auto; background:#111; color:#0f0; font-family:monospace; font-size:13px; line-height:1.5;">
+        <pre id="discovery-log" style="margin:0; white-space:pre-wrap; word-wrap:break-word;"></pre>
+      </div>
+      <div style="padding:16px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; background:var(--bg1);">
+        <button id="discovery-sluit-btn" class="btn btn-secondary" onclick="sluitDiscovery()" disabled>Sluiten</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auth-overlay" class="auth-overlay">
+    <div class="auth-box">
+      <h1>🚗 Car Scraper</h1>
+      <p class="subtitle" id="auth-subtitle">Log in om je dashboard te openen</p>
+      <div id="auth-error" class="auth-error"></div>
+      <input type="text" id="auth-naam" placeholder="Naam" style="display:none" autocomplete="name">
+      <input type="email" id="auth-email" placeholder="Email" autocomplete="email">
+      <input type="password" id="auth-password" placeholder="Wachtwoord" autocomplete="current-password">
+      <input type="text" id="auth-invite" placeholder="Uitnodigingscode (bijv. ABCD-1234)" style="display:none;text-transform:uppercase;letter-spacing:2px;text-align:center;font-weight:700">
+      <button class="btn-auth" id="auth-btn" onclick="handleAuth()">Inloggen</button>
+      <div class="auth-switch">
+        <span id="auth-switch-text">Nog geen account? </span>
+        <a id="auth-switch-link" onclick="toggleAuthMode()">Registreer</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ── Auth State ─────────────────────────────────────────────────
+    let authToken = localStorage.getItem('car_scraper_token')
+    let authRefreshToken = localStorage.getItem('car_scraper_refresh')
+    let authUser = JSON.parse(localStorage.getItem('car_scraper_user') || 'null')
+    let authMode = 'login' // 'login' of 'register'
+
+    // Auth-wrapped fetch
+    async function apiFetch(url, opts = {}) {
+      if (!opts.headers) opts.headers = {}
+      if (authToken) opts.headers['Authorization'] = `Bearer ${authToken}`
+      if (!opts.headers['Content-Type'] && opts.body) opts.headers['Content-Type'] = 'application/json'
+      const res = await fetch(url, opts)
+      if (res.status === 401) {
+        // Probeer token te refreshen
+        if (authRefreshToken) {
+          const refreshRes = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: authRefreshToken })
+          })
+          if (refreshRes.ok) {
+            const data = await refreshRes.json()
+            authToken = data.token
+            authRefreshToken = data.refresh_token
+            localStorage.setItem('car_scraper_token', authToken)
+            localStorage.setItem('car_scraper_refresh', authRefreshToken)
+            opts.headers['Authorization'] = `Bearer ${authToken}`
+            return fetch(url, opts)
+          }
+        }
+        // Refresh ook mislukt → uitloggen
+        logUit()
+        return res
+      }
+      return res
+    }
+
+    function toggleAuthMode() {
+      authMode = authMode === 'login' ? 'register' : 'login'
+      document.getElementById('auth-naam').style.display = authMode === 'register' ? '' : 'none'
+      document.getElementById('auth-btn').textContent = authMode === 'login' ? 'Inloggen' : 'Registreren'
+      document.getElementById('auth-subtitle').textContent = authMode === 'login' ? 'Log in om je dashboard te openen' : 'Maak een account aan'
+      document.getElementById('auth-switch-text').textContent = authMode === 'login' ? 'Nog geen account? ' : 'Al een account? '
+      document.getElementById('auth-switch-link').textContent = authMode === 'login' ? 'Registreer' : 'Inloggen'
+      document.getElementById('auth-error').textContent = ''
+      document.getElementById('auth-password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password'
+    }
+
+    async function handleAuth() {
+      const btn = document.getElementById('auth-btn')
+      const email = document.getElementById('auth-email').value.trim()
+      const password = document.getElementById('auth-password').value
+      const naam = document.getElementById('auth-naam').value.trim()
+
+      if (!email || !password) {
+        document.getElementById('auth-error').textContent = 'Vul email en wachtwoord in'
+        return
+      }
+
+      btn.disabled = true
+      btn.textContent = 'Even geduld...'
+      document.getElementById('auth-error').textContent = ''
+
+      try {
+        const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register'
+        const invite_code = document.getElementById('auth-invite').value.trim()
+        const body = authMode === 'login'
+          ? { email, password }
+          : { email, password, naam, invite_code }
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+        const data = await res.json()
+
+        if (!res.ok) {
+          document.getElementById('auth-error').textContent = data.error || 'Er ging iets fout'
+          btn.disabled = false
+          btn.textContent = authMode === 'login' ? 'Inloggen' : 'Registreren'
+          return
+        }
+
+        if (authMode === 'register') {
+          document.getElementById('auth-error').textContent = ''
+          document.getElementById('auth-error').style.color = 'var(--green)'
+          document.getElementById('auth-error').textContent = '✓ Account aangemaakt! Je kunt nu inloggen.'
+          authMode = 'login'
+          toggleAuthMode()
+          btn.disabled = false
+          return
+        }
+
+        // Login success
+        authToken = data.token
+        authRefreshToken = data.refresh_token
+        authUser = data.user
+        localStorage.setItem('car_scraper_token', authToken)
+        localStorage.setItem('car_scraper_refresh', authRefreshToken)
+        localStorage.setItem('car_scraper_user', JSON.stringify(authUser))
+        startDashboard()
+      } catch (e) {
+        document.getElementById('auth-error').textContent = 'Netwerkfout: ' + e.message
+        btn.disabled = false
+        btn.textContent = authMode === 'login' ? 'Inloggen' : 'Registreren'
+      }
+    }
+
+    function logUit() {
+      authToken = null
+      authRefreshToken = null
+      authUser = null
+      localStorage.removeItem('car_scraper_token')
+      localStorage.removeItem('car_scraper_refresh')
+      localStorage.removeItem('car_scraper_user')
+      document.getElementById('auth-overlay').style.display = 'flex'
+      document.querySelector('.layout').style.display = 'none'
+    }
+
+    function startDashboard() {
+      document.getElementById('auth-overlay').style.display = 'none'
+      document.querySelector('.layout').style.display = 'flex'
+      // Toon user email in sidebar
+      const userEl = document.getElementById('sidebar-user')
+      if (userEl && authUser) userEl.textContent = authUser.email
+      laadConfig()
+      laadAdvertenties()
+      laadStats()
+      laadScraperStatus()
+      setInterval(laadScraperStatus, 15000)
+      setInterval(laadStats, 30000)
+      setInterval(laadAdvertenties, 60000)
+
+      // Check of user admin is → toon admin tab
+      apiFetch('/api/profiel').then(r => r.json()).then(p => {
+        if (p && p.rol === 'admin') {
+          document.getElementById('nav-admin').style.display = ''
+        }
+      }).catch(() => {})
+    }
+
+    // ── Enter key support ──
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && document.getElementById('auth-overlay').style.display !== 'none') handleAuth()
+    })
+
+    // Check of er al een token is
+    if (authToken) {
+      startDashboard()
+    } else {
+      document.querySelector('.layout').style.display = 'none'
+    }
+    let filterTimer = null
+    let config = { filters: [] }
+
+
+    function voegNieuweAdToe(ad) {
+      const container = document.getElementById('item-container')
+      const grid = container.querySelector('.item-grid')
+      if (!grid) return // Misschien leeg paneel
+
+      // Voorkom dubbelingen
+      if (document.getElementById(`item-${ad.id}`)) return
+
+      const html = kaartHTML(ad)
+      const temp = document.createElement('div')
+      temp.innerHTML = html
+      const card = temp.firstElementChild
+
+      // Voeg 'nieuw' animatie toe
+      card.style.opacity = '0'
+      card.style.transform = 'translateY(-20px)'
+      card.style.transition = 'all 0.6s cubic-bezier(0.23, 1, 0.32, 1)'
+
+      grid.insertBefore(card, grid.firstChild)
+      
+      // Trigger animatie
+      setTimeout(() => {
+        card.style.opacity = '1'
+        card.style.transform = 'translateY(0)'
+      }, 50)
+
+      // Update teller en stats
+      laadStats()
+      toast(`Nieuwe auto gevonden: ${ad.merk} ${ad.model || ''}`)
+    }
+
+    // ── Navigatie ─────────────────────────────────────────────────
+    function showPane(naam) {
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'))
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
+      document.getElementById('pane-' + naam).classList.add('active')
+      event.currentTarget.classList.add('active')
+
+      if (naam === 'logs') laadLogs()
+      if (naam === 'scraper') laadScraperStatus()
+      if (naam === 'filters') laadConfig()
+      if (naam === 'profiel') laadProfiel()
+      if (naam === 'admin') { laadInviteCodes(); laadAdminUsers() }
+    }
+
+    // ── Admin Panel ───────────────────────────────────────────────
+    async function genereerCodes() {
+      const aantal = +(document.getElementById('invite-aantal').value) || 1
+      const verloopt_dagen = +(document.getElementById('invite-dagen').value) || null
+
+      const r = await apiFetch('/api/admin/invite-codes', {
+        method: 'POST',
+        body: JSON.stringify({ aantal, verloopt_dagen })
+      }).then(r => r.json()).catch(() => null)
+
+      if (r && !r.error) {
+        toast(`✓ ${Array.isArray(r) ? r.length : 1} code(s) aangemaakt!`)
+        laadInviteCodes()
+      } else {
+        toast(r?.error || 'Fout bij aanmaken', true)
+      }
+    }
+
+    async function laadInviteCodes() {
+      const container = document.getElementById('invite-lijst')
+      if (!container) return
+      try {
+        const codes = await apiFetch('/api/admin/invite-codes').then(r => r.json())
+        if (!codes || !codes.length) {
+          container.innerHTML = '<p style="color:var(--muted);">Geen codes aangemaakt. Genereer er een hierboven.</p>'
+          return
+        }
+        container.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+          <tr style="border-bottom:1px solid var(--border);color:var(--muted);">
+            <th style="text-align:left;padding:8px;">Code</th>
+            <th style="text-align:left;padding:8px;">Status</th>
+            <th style="text-align:left;padding:8px;">Verloopt</th>
+            <th style="padding:8px;"></th>
+          </tr>
+          ${codes.map(c => {
+            const gebruikt = !!c.gebruikt_door
+            const email = c.profielen?.email || ''
+            const verloopt = c.verloopt_op ? new Date(c.verloopt_op).toLocaleDateString('nl-NL') : '∞'
+            return `<tr style="border-bottom:1px solid var(--border);">
+              <td style="padding:8px;font-family:monospace;font-weight:700;letter-spacing:1px;color:${gebruikt ? 'var(--muted)' : 'var(--green)'};">${c.code}</td>
+              <td style="padding:8px;">${gebruikt ? `<span style="color:var(--muted)">✓ Gebruikt${email ? ' door ' + email : ''}</span>` : '<span style="color:var(--green)">🟢 Beschikbaar</span>'}</td>
+              <td style="padding:8px;color:var(--muted);">${verloopt}</td>
+              <td style="padding:8px;text-align:right;">
+                ${!gebruikt ? `<button onclick="kopieerCode('${c.code}')" style="background:none;border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:4px;cursor:pointer;margin-right:4px;">📋</button><button onclick="verwijderCode('${c.id}')" style="background:none;border:1px solid var(--red);color:var(--red);padding:4px 8px;border-radius:4px;cursor:pointer;">✕</button>` : ''}
+              </td>
+            </tr>`
+          }).join('')}
+        </table>`
+      } catch (e) {
+        container.innerHTML = '<p style="color:var(--red);">Laden mislukt</p>'
+      }
+    }
+
+    function kopieerCode(code) {
+      navigator.clipboard.writeText(code)
+      toast('📋 Code gekopieerd: ' + code)
+    }
+
+    async function verwijderCode(id) {
+      if (!confirm('Code verwijderen?')) return
+      await apiFetch('/api/admin/invite-codes/' + id, { method: 'DELETE' })
+      toast('✓ Code verwijderd')
+      laadInviteCodes()
+    }
+
+    async function laadAdminUsers() {
+      const container = document.getElementById('admin-users-lijst')
+      if (!container) return
+      try {
+        const users = await apiFetch('/api/admin/users').then(r => r.json())
+        if (!users || !users.length) {
+          container.innerHTML = '<p style="color:var(--muted);">Geen gebruikers gevonden.</p>'
+          return
+        }
+        container.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+          <tr style="border-bottom:1px solid var(--border);color:var(--muted);">
+            <th style="text-align:left;padding:8px;">Email</th>
+            <th style="text-align:left;padding:8px;">Naam</th>
+            <th style="text-align:left;padding:8px;">Rol</th>
+            <th style="text-align:left;padding:8px;">Filters</th>
+            <th style="text-align:left;padding:8px;">Sinds</th>
+          </tr>
+          ${users.map(u => `<tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:8px;">${u.email || '—'}</td>
+            <td style="padding:8px;">${u.naam || '—'}</td>
+            <td style="padding:8px;"><span style="color:${u.rol === 'admin' ? 'var(--amber)' : 'var(--muted)'}">${u.rol}</span></td>
+            <td style="padding:8px;">${u.max_filters}</td>
+            <td style="padding:8px;color:var(--muted);">${new Date(u.aangemaakt_op).toLocaleDateString('nl-NL')}</td>
+          </tr>`).join('')}
+        </table>`
+      } catch (e) {
+        container.innerHTML = '<p style="color:var(--red);">Laden mislukt</p>'
+      }
+    }
+
+    // ── Profiel & Telegram ─────────────────────────────────────────
+    async function laadProfiel() {
+      try {
+        const r = await apiFetch('/api/profiel').then(r => r.json())
+        if (r) {
+          document.getElementById('profiel-email').value = r.email || ''
+          document.getElementById('profiel-naam').value = r.naam || ''
+          document.getElementById('profiel-tg-token').value = r.telegram_token || '7561163645:AAEOtuRiT6jD6v0bDAD8L0YoqEKXjzQ1jlU'
+          document.getElementById('profiel-tg-chat').value = r.telegram_chat_id || ''
+        }
+      } catch (e) {
+        console.error('Profiel laden mislukt:', e)
+      }
+    }
+
+    async function slaProfielOp() {
+      const naam = document.getElementById('profiel-naam').value.trim()
+      const telegram_token = document.getElementById('profiel-tg-token').value.trim()
+      const telegram_chat_id = document.getElementById('profiel-tg-chat').value.trim()
+
+      try {
+        const r = await apiFetch('/api/profiel', {
+          method: 'PATCH',
+          body: JSON.stringify({ naam, telegram_token, telegram_chat_id })
+        }).then(r => r.json())
+
+        if (r && !r.error) {
+          toast('✓ Profiel opgeslagen!')
+        } else {
+          toast(r?.error || 'Opslaan mislukt', true)
+        }
+      } catch (e) {
+        toast('Fout: ' + e.message, true)
+      }
+    }
+
+    async function testTelegram() {
+      const btn = document.getElementById('test-tg-btn')
+      btn.disabled = true
+      btn.textContent = 'Versturen...'
+
+      try {
+        const r = await apiFetch('/api/profiel/test-telegram', {
+          method: 'POST'
+        }).then(r => r.json())
+
+        if (r?.ok) {
+          toast('✓ Testbericht verstuurd! Check je Telegram.')
+        } else {
+          toast(r?.error || 'Testbericht mislukt — controleer je token en chat ID', true)
+        }
+      } catch (e) {
+        toast('Fout: ' + e.message, true)
+      } finally {
+        btn.disabled = false
+        btn.textContent = '📤 Stuur testbericht'
+      }
+    }
+
+    // ── Toast ─────────────────────────────────────────────────────
+    function toast(msg, err = false) {
+      const t = document.getElementById('toast')
+      t.textContent = msg
+      t.className = 'show' + (err ? ' error' : '')
+      setTimeout(() => { t.className = '' }, 3000)
+    }
+
+    // ── Stats ─────────────────────────────────────────────────────
+    async function laadStats() {
+      const r = await apiFetch('/api/stats').then(r => r.json()).catch(() => ({}))
+      document.getElementById('stat-totaal').textContent = r.totaal ?? '—'
+      document.getElementById('stat-ongelezen').textContent = r.ongelezen ?? '—'
+      document.getElementById('stat-favorieten').textContent = r.favorieten ?? '—'
+      document.getElementById('stat-platforms').textContent =
+        Object.keys(r.platforms ?? {}).length || '—'
+    }
+
+    // ── Advertenties ──────────────────────────────────────────────
+    function debounceFilter() {
+      clearTimeout(filterTimer)
+      filterTimer = setTimeout(() => { huidigePagina = 1; laadAdvertenties() }, 400)
+    }
+
+    function resetFilters() {
+      ['f-merk', 'f-prijs-min', 'f-prijs-max'].forEach(id => document.getElementById(id).value = '')
+        ;['f-platform', 'f-gezien', 'f-favoriet'].forEach(id => document.getElementById(id).value = '')
+      document.getElementById('f-sorteer').value = 'aangemaakt_op'
+      huidigePagina = 1
+      laadAdvertenties()
+    }
+
+    async function laadAdvertenties() {
+      const container = document.getElementById('item-container')
+      container.innerHTML = '<div class="loading"><div class="spinner"></div> Laden...</div>'
+
+      const sorteerVal = document.getElementById('f-sorteer').value
+      const sorteer = sorteerVal === 'prijs-desc' ? 'prijs' : sorteerVal
+      const richting = sorteerVal === 'prijs-desc' ? 'desc' : (sorteerVal === 'prijs' ? 'asc' : 'desc')
+
+      const params = new URLSearchParams({
+        pagina: huidigePagina, perPagina: 30,
+        sorteer, richting,
+        merk: document.getElementById('f-merk').value,
+        platform: document.getElementById('f-platform').value,
+        gezien: document.getElementById('f-gezien').value,
+        favoriet: document.getElementById('f-favoriet').value,
+        prijsMin: document.getElementById('f-prijs-min').value,
+        prijsMax: document.getElementById('f-prijs-max').value,
+      })
+
+      const { data, count } = await apiFetch('/api/aanbod?' + params).then(r => r.json()).catch(() => ({ data: [], count: 0 }))
+
+      document.getElementById('result-count').textContent =
+        `${count ?? 0} advertenties gevonden`
+      document.getElementById('last-updated').textContent =
+        'Bijgewerkt: ' + new Date().toLocaleTimeString('nl-NL')
+
+      if (!data?.length) {
+        container.innerHTML = '<div class="empty"><div class="icon">🔍</div><div>Geen advertenties gevonden</div></div>'
+        document.getElementById('paginering').innerHTML = ''
+        return
+      }
+
+      container.innerHTML = '<div class="item-grid">' + data.map(ad => kaartHTML(ad)).join('') + '</div>'
+      renderPaginering(count, 30)
+      laadStats()
+    }
+
+    function platformLabel(p) {
+      if (p === 'marktplaats') return { label: 'MP', kleur: 'var(--blue)', bg: 'var(--blue-dim)' }
+      if (p === 'autoscout_nl') return { label: 'AS NL', kleur: 'var(--purple)', bg: '#2a1f3d' }
+      if (p === 'autoscout_de') return { label: 'AS DE', kleur: 'var(--amber)', bg: 'var(--amber-dim)' }
+      if (p === 'autoscout24-nl') return { label: 'AS NL', kleur: 'var(--purple)', bg: '#2a1f3d' }
+      if (p === 'autoscout24-de') return { label: 'AS DE', kleur: 'var(--amber)', bg: 'var(--amber-dim)' }
+      if (p === 'gaspedaal') return { label: 'GP', kleur: 'var(--green)', bg: 'var(--green-dim)' }
+      if (p === 'mobile-de') return { label: 'MOB', kleur: '#ff6b00', bg: '#2a1a00' }
+      return { label: p, kleur: 'var(--muted)', bg: 'var(--bg3)' }
+    }
+
+    function kaartHTML(ad) {
+      const plt = platformLabel(ad.platform)
+      const prijs = ad.prijs ? '€' + ad.prijs.toLocaleString('nl-NL') : '?'
+      const img = ad.thumbnail_url
+        ? `<img class="item-img" src="${ad.thumbnail_url}" alt="" onerror="this.parentNode.innerHTML='<div class=item-img-placeholder>🚗</div>'">`
+        : '<div class="item-img-placeholder">🚗</div>'
+
+      // Extra stats (alleen als ze er zijn)
+      const stats = []
+      if (ad.bekeken) stats.push(`<span>👁 ${ad.bekeken}</span>`)
+      if (ad.bewaard) stats.push(`<span>❤️ ${ad.bewaard}</span>`)
+      if (ad.sinds) stats.push(`<span>📅 ${ad.sinds}</span>`)
+      const statsHtml = stats.length > 0 ? `<div class="item-stats">${stats.join('')}</div>` : ''
+
+      const kData = ad.kenteken_data || {}
+      const cleanKenteken = ad.kenteken ? ad.kenteken.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() : ''
+      const kentekenHtml = ad.kenteken 
+        ? `<a title="Klik voor KentekenCheck" class="tag tag-kenteken" href="https://www.kentekencheck.nl/kenteken/${cleanKenteken}" target="_blank">${ad.kenteken}</a>` 
+        : ''
+      
+      const popHtml = kData.apk ? `
+        <div class="kenteken-info-pop">
+          <div class="info-row"><span>Merk</span><span>${kData.merk || '?'}</span></div>
+          <div class="info-row"><span>Type</span><span>${kData.type || ad.model || '?'}</span></div>
+          <div class="info-row"><span>Kleur</span><span>${kData.kleur || '?'}</span></div>
+          <div class="info-row"><span>Bouwjaar</span><span>${kData.bouwjaar || ad.bouwjaar || '?'}</span></div>
+          <div class="info-row"><span>APK tot</span><span>${kData.apk || '?'}</span></div>
+          <div class="info-row"><span>Catalogus</span><span>${kData.catalogusprijs || '?'}</span></div>
+          <div style="text-align:center;margin-top:5px;">
+            <a href="${kData.kentekenCheckUrl}" target="_blank" style="color:var(--blue);text-decoration:none;font-size:10px;font-weight:700;">VOLLEDIG RAPPORT ➔</a>
+          </div>
+        </div>` : ''
+
+      return `
+  <div class="item-card ${ad.gezien ? 'gezien' : ''} ${ad.favoriet ? 'favoriet' : ''}" id="item-${ad.id}">
+    ${img}
+    ${popHtml}
+    <div class="platform-badge" style="background:${plt.bg};color:${plt.kleur}">${plt.label}</div>
+    <div class="item-body">
+      <div class="item-titel">${ad.titel ?? 'Onbekende titel'}</div>
+      <div class="item-meta">
+        <span class="tag tag-prijs">${prijs}</span>
+        ${ad.bouwjaar ? `<span class="tag tag-jaar">${ad.bouwjaar}</span>` : ''}
+        ${ad.kilometerstand ? `<span class="tag tag-km">${ad.kilometerstand.toLocaleString('nl-NL')} km</span>` : ''}
+        ${kentekenHtml}
+      </div>
+      ${statsHtml}
+      <a class="item-link" href="${ad.url}" target="_blank" onclick="markeerGezien('${ad.id}')">
+        Bekijk advertentie →
+      </a>
+      <div class="item-actions">
+        <button class="item-btn ${ad.favoriet ? 'active-fav' : ''}" onclick="toggleFavoriet('${ad.id}', ${ad.favoriet})">
+          ★ ${ad.favoriet ? 'Favoriet' : 'Favoriet'}
+        </button>
+        <button class="item-btn ${ad.gezien ? 'active-seen' : ''}" onclick="toggleGezien('${ad.id}', ${ad.gezien})">
+          👁 ${ad.gezien ? 'Gezien' : 'Markeer'}
+        </button>
+        <button class="item-btn delete-btn" onclick="verwijderItem('${ad.id}')">🗑</button>
+      </div>
+    </div>
+  </div>`
+    }
+
+    async function toggleFavoriet(id, huidig) {
+      const r = await fetch(`/api/aanbod/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ favoriet: !huidig })
+      }).then(r => r.json())
+      if (r.id) { toast(huidig ? 'Verwijderd uit favorieten' : '★ Toegevoegd aan favorieten'); laadAdvertenties() }
+    }
+
+    async function toggleGezien(id, huidig) {
+      const r = await fetch(`/api/aanbod/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gezien: !huidig })
+      }).then(r => r.json())
+      if (r.id) { toast(huidig ? 'Gemarkeerd als ongelezen' : '👁 Gemarkeerd als gezien'); laadAdvertenties() }
+    }
+
+    async function markeerGezien(id) {
+      await fetch(`/api/aanbod/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gezien: true })
+      })
+    }
+
+    async function verwijderItem(id) {
+      if (!confirm('Advertentie verwijderen?')) return
+      await fetch(`/api/aanbod/${id}`, { method: 'DELETE' })
+      toast('Advertentie verwijderd')
+      laadAdvertenties()
+    }
+
+    // ── Paginering ────────────────────────────────────────────────
+    function renderPaginering(totaal, perPagina) {
+      const paginas = Math.ceil(totaal / perPagina)
+      const container = document.getElementById('paginering')
+      if (paginas <= 1) { container.innerHTML = ''; return }
+
+      let html = `<button class="pag-btn" onclick="gaNaarPagina(${huidigePagina - 1})" ${huidigePagina === 1 ? 'disabled' : ''}>‹</button>`
+      const range = [...new Set([1, huidigePagina - 1, huidigePagina, huidigePagina + 1, paginas])].filter(p => p >= 1 && p <= paginas).sort((a, b) => a - b)
+      let prev = null
+      range.forEach(p => {
+        if (prev && p - prev > 1) html += `<span class="pag-info">…</span>`
+        html += `<button class="pag-btn ${p === huidigePagina ? 'active' : ''}" onclick="gaNaarPagina(${p})">${p}</button>`
+        prev = p
+      })
+      html += `<button class="pag-btn" onclick="gaNaarPagina(${huidigePagina + 1})" ${huidigePagina === paginas ? 'disabled' : ''}>›</button>`
+      html += `<span class="pag-info">${totaal} resultaten</span>`
+      container.innerHTML = html
+    }
+
+    function gaNaarPagina(p) {
+      huidigePagina = p
+      laadAdvertenties()
+      window.scrollTo(0, 0)
+    }
+
+    // ── Scraper ───────────────────────────────────────────────────
+    async function laadScraperStatus() {
+      const r = await apiFetch('/api/scraper/status').then(r => r.json()).catch(() => ({}))
+      const status = r.status ?? 'onbekend'
+      const isOnline = status === 'online'
+
+      document.getElementById('sidebar-status').textContent = isOnline ? 'Actief' : 'Gestopt'
+      const dot = document.getElementById('sidebar-dot')
+      dot.className = 'status-dot ' + (isOnline ? 'online' : status === 'stopped' ? 'stopped' : 'unknown')
+
+      const el = document.getElementById('scraper-status-text')
+      if (el) {
+        el.textContent = isOnline ? '🟢 Actief' : '🔴 Gestopt'
+        el.style.color = isOnline ? 'var(--green)' : 'var(--red)'
+      }
+      const mem = document.getElementById('scraper-mem')
+      if (mem) mem.textContent = r.geheugen ? Math.round(r.geheugen / 1024 / 1024) + ' MB' : '—'
+      const rst = document.getElementById('scraper-restarts')
+      if (rst) rst.textContent = r.restarts ?? '—'
+    }
+
+    async function scraperActie(actie) {
+      const labels = { start: 'Starten...', stop: 'Stoppen...', 'run-now': 'Uitvoeren...' }
+      toast(labels[actie] ?? '...')
+      const r = await fetch(`/api/scraper/${actie}`, { method: 'POST' }).then(r => r.json()).catch(() => ({}))
+      if (r.ok) {
+        toast(actie === 'stop' ? '⏹ Scraper gestopt' : actie === 'run-now' ? '⚡ Scraper gestart!' : '▶ Scraper gestart')
+        setTimeout(laadScraperStatus, 1500)
+      } else {
+        toast(r.error ?? 'Fout opgetreden', true)
+      }
+    }
+
+    // ── Logs ──────────────────────────────────────────────────────
+    async function laadLogs() {
+      const box = document.getElementById('log-box')
+      box.textContent = 'Laden...'
+      const r = await apiFetch('/api/scraper/logs').then(r => r.json()).catch(() => ({ logs: '' }))
+      box.textContent = r.logs || '(Nog geen logs beschikbaar)'
+      box.scrollTop = box.scrollHeight
+    }
+
+    // ── Auto merken + modellen database ─────────────────────────
+    // slug = AutoScout24 URL slug, mp = Marktplaats URL slug (als afwijkend)
+    const AUTO_DATA = {
+      'abarth': { label: 'Abarth', modellen: ['500', '595', '695', '124-spider'] },
+      'alfa-romeo': { label: 'Alfa Romeo', modellen: ['giulia', 'giulietta', 'stelvio', 'mito', '159', '147', '4c', 'tonale'] },
+      'audi': { label: 'Audi', modellen: ['a1', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'q2', 'q3', 'q4-e-tron', 'q5', 'q7', 'q8', 'tt', 'r8', 'rs3', 'rs4', 'rs5', 'rs6', 'rs7', 'e-tron', 'e-tron-gt', 's3', 's4', 's5'] },
+      'bmw': { label: 'BMW', modellen: ['1-serie', '2-serie', '3-serie', '4-serie', '5-serie', '6-serie', '7-serie', '8-serie', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'z4', 'i3', 'i4', 'ix', 'ix3', 'm2', 'm3', 'm4', 'm5'] },
+      'byd': { label: 'BYD', modellen: ['atto-3', 'dolphin', 'seal', 'tang', 'han'] },
+      'chevrolet': { label: 'Chevrolet', modellen: ['aveo', 'captiva', 'cruze', 'spark', 'orlando', 'trax', 'camaro'] },
+      'chrysler': { label: 'Chrysler', modellen: ['300c', 'pt-cruiser', 'voyager', 'sebring', 'crossfire'] },
+      'citroen': { label: 'Citroën', modellen: ['c1', 'c3', 'c3-aircross', 'c4', 'c4-cactus', 'c5', 'c5-aircross', 'berlingo', 'ds3', 'ds4', 'ds5', 'jumpy', 'spacetourer'] },
+      'cupra': { label: 'Cupra', modellen: ['ateca', 'born', 'formentor', 'leon', 'tavascan'] },
+      'dacia': { label: 'Dacia', modellen: ['duster', 'sandero', 'spring', 'jogger', 'logan', 'lodgy', 'dokker'] },
+      'dodge': { label: 'Dodge', modellen: ['challenger', 'charger', 'ram', 'nitro', 'journey', 'durango'] },
+      'ds': { label: 'DS', modellen: ['ds3', 'ds4', 'ds5', 'ds7', 'ds9'] },
+      'ferrari': { label: 'Ferrari', modellen: ['296', '458', '488', '812', 'f8', 'portofino', 'roma', 'sf90', 'california'] },
+      'fiat': { label: 'Fiat', modellen: ['500', '500c', '500l', '500x', 'panda', 'punto', 'tipo', 'doblo', 'ducato', '600'] },
+      'ford': { label: 'Ford', modellen: ['fiesta', 'focus', 'mondeo', 'kuga', 'puma', 'ecosport', 'edge', 'explorer', 'mustang', 'mustang-mach-e', 'galaxy', 's-max', 'ranger', 'transit', 'tourneo'] },
+      'genesis': { label: 'Genesis', modellen: ['g70', 'g80', 'gv60', 'gv70', 'gv80'] },
+      'honda': { label: 'Honda', modellen: ['civic', 'cr-v', 'hr-v', 'jazz', 'e', 'accord', 'cr-z', 'nsx', 'zr-v'] },
+      'hyundai': { label: 'Hyundai', modellen: ['i10', 'i20', 'i30', 'ioniq', 'ioniq-5', 'ioniq-6', 'kona', 'tucson', 'santa-fe', 'bayon', 'nexo'] },
+      'jaguar': { label: 'Jaguar', modellen: ['e-pace', 'f-pace', 'f-type', 'i-pace', 'xe', 'xf', 'xj', 'xk'] },
+      'jeep': { label: 'Jeep', modellen: ['avenger', 'compass', 'gladiator', 'grand-cherokee', 'renegade', 'wrangler', 'cherokee'] },
+      'kia': { label: 'Kia', modellen: ['ceed', 'ev6', 'ev9', 'niro', 'optima', 'picanto', 'proceed', 'rio', 'sorento', 'soul', 'sportage', 'stinger', 'stonic', 'xceed'] },
+      'lamborghini': { label: 'Lamborghini', modellen: ['aventador', 'huracan', 'urus', 'gallardo', 'revuelto'] },
+      'land-rover': { label: 'Land Rover', modellen: ['defender', 'discovery', 'discovery-sport', 'range-rover', 'range-rover-evoque', 'range-rover-sport', 'range-rover-velar'] },
+      'lexus': { label: 'Lexus', modellen: ['ct', 'is', 'es', 'gs', 'ls', 'nx', 'rx', 'ux', 'lc', 'lx'] },
+      'maserati': { label: 'Maserati', modellen: ['ghibli', 'grecale', 'grancabrio', 'granturismo', 'levante', 'mc20', 'quattroporte'] },
+      'mazda': { label: 'Mazda', modellen: ['2', '3', '6', 'cx-3', 'cx-30', 'cx-5', 'cx-60', 'mx-5', 'mx-30'] },
+      'mercedes-benz': { label: 'Mercedes-Benz', modellen: ['a-klasse', 'b-klasse', 'c-klasse', 'cla', 'cls', 'e-klasse', 'eqa', 'eqb', 'eqc', 'eqe', 'eqs', 'g-klasse', 'gla', 'glb', 'glc', 'gle', 'gls', 's-klasse', 'slk', 'amg-gt', 'sprinter', 'v-klasse', 'vito'] },
+      'mg': { label: 'MG', modellen: ['mg4', 'zs', 'hs', '5', 'marvel-r'] },
+      'mini': { label: 'MINI', modellen: ['mini', 'cabrio', 'clubman', 'countryman', 'paceman', 'coupe', 'electric'] },
+      'mitsubishi': { label: 'Mitsubishi', modellen: ['asx', 'eclipse-cross', 'l200', 'outlander', 'space-star', 'colt', 'lancer'] },
+      'nissan': { label: 'Nissan', modellen: ['ariya', 'juke', 'leaf', 'micra', 'navara', 'note', 'pulsar', 'qashqai', 'x-trail', '370z', 'gt-r'] },
+      'opel': { label: 'Opel', modellen: ['adam', 'astra', 'combo', 'corsa', 'crossland', 'grandland', 'insignia', 'karl', 'mokka', 'zafira', 'vivaro'] },
+      'peugeot': { label: 'Peugeot', modellen: ['108', '208', '308', '408', '508', '2008', '3008', '5008', 'partner', 'rifter', 'expert', 'traveller', 'e-208', 'e-2008'] },
+      'polestar': { label: 'Polestar', modellen: ['1', '2', '3', '4'] },
+      'porsche': { label: 'Porsche', modellen: ['718', '911', 'cayenne', 'cayman', 'macan', 'panamera', 'taycan', 'boxster'] },
+      'renault': { label: 'Renault', modellen: ['arkana', 'austral', 'captur', 'clio', 'espace', 'kadjar', 'kangoo', 'koleos', 'megane', 'scenic', 'talisman', 'twingo', 'zoe', 'master', 'trafic'] },
+      'rolls-royce': { label: 'Rolls-Royce', modellen: ['cullinan', 'dawn', 'ghost', 'phantom', 'spectre', 'wraith'] },
+      'saab': { label: 'Saab', modellen: ['9-3', '9-5'] },
+      'seat': { label: 'SEAT', modellen: ['arona', 'ateca', 'ibiza', 'leon', 'mii', 'tarraco', 'toledo', 'alhambra'] },
+      'skoda': { label: 'Škoda', modellen: ['citigo', 'enyaq', 'fabia', 'kamiq', 'karoq', 'kodiaq', 'octavia', 'rapid', 'scala', 'superb', 'yeti'] },
+      'smart': { label: 'Smart', modellen: ['fortwo', 'forfour', 'eq-fortwo', 'eq-forfour', '#1', '#3'] },
+      'ssangyong': { label: 'SsangYong', modellen: ['korando', 'musso', 'rexton', 'tivoli'] },
+      'subaru': { label: 'Subaru', modellen: ['brz', 'forester', 'impreza', 'levorg', 'outback', 'solterra', 'wrx', 'xv'] },
+      'suzuki': { label: 'Suzuki', modellen: ['across', 'alto', 'baleno', 'ignis', 'jimny', 's-cross', 'swift', 'sx4', 'vitara'] },
+      'tesla': { label: 'Tesla', modellen: ['model-3', 'model-s', 'model-x', 'model-y', 'cybertruck', 'roadster'] },
+      'toyota': { label: 'Toyota', modellen: ['aygo', 'aygo-x', 'bz4x', 'c-hr', 'camry', 'corolla', 'gr86', 'gr-supra', 'highlander', 'hilux', 'land-cruiser', 'prius', 'proace', 'rav4', 'yaris', 'yaris-cross'] },
+      'volkswagen': { label: 'Volkswagen', modellen: ['arteon', 'caddy', 'california', 'golf', 'id3', 'id4', 'id5', 'id-buzz', 'multivan', 'passat', 'polo', 't-cross', 't-roc', 'taigo', 'tiguan', 'touareg', 'touran', 'transporter', 'up'] },
+      'volvo': { label: 'Volvo', modellen: ['c30', 'c40', 'c70', 'ex30', 'ex90', 's40', 's60', 's90', 'v40', 'v50', 'v60', 'v90', 'xc40', 'xc60', 'xc90'] }
+    }
+
+
+    let marktplaatsIds = { merken: {}, brandstof: {}, transmissie: {} }
+
+    // ── Config / filters ──────────────────────────────────────────
+    async function laadConfig() {
+      // 1. Probeer eerst uit cache te laden voor snelheid
+      const cache = localStorage.getItem('marktplaats_ids')
+      if (cache) {
+        try {
+          marktplaatsIds = JSON.parse(cache)
+          renderFilterLijst()
+        } catch (e) { }
+      }
+
+      // 2. Laad vers van de server
+      const [filtersData, ids] = await Promise.all([
+        apiFetch('/api/filters').then(r => r.json()).catch(() => []),
+        apiFetch('/api/marktplaats-ids').then(r => r.json()).catch(() => ({ merken: {}, brandstof: {}, transmissie: {} }))
+      ])
+
+      // Map DB velden naar frontend velden
+      const filters = (Array.isArray(filtersData) ? filtersData : []).map(f => ({
+        _id: f.id,
+        merk: f.merk || '',
+        model: f.model || '',
+        brandstof: f.brandstof || '',
+        transmissie: f.transmissie || '',
+        prijsMin: f.prijs_min || 0,
+        prijsMax: f.prijs_max || 30000,
+        jaarMin: f.jaar_min || 2010,
+        kmMax: f.km_max || 200000,
+        naam: f.naam || '',
+        actief: f.actief !== false
+      }))
+
+      config = { filters, maxConcurrent: 4 }
+
+      if (ids && ids.merken) {
+        marktplaatsIds = ids
+        localStorage.setItem('marktplaats_ids', JSON.stringify(ids))
+      }
+
+      renderFilterLijst()
+      updateMaxConcurrentUI(config.maxConcurrent)
+    }
+
+    function normalize(str) {
+      return (str || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-')
+    }
+
+    // Bouw preview-URLs die overeenkomen met de logica in scraper.js
+    function bouwFilterURLs(f) {
+      const merk = normalize(f.merk)
+      const model = normalize(f.model)
+      const brandstof = normalize(f.brandstof)
+      const transmissie = normalize(f.transmissie)
+      const min = f.prijsMin || ''
+      const max = f.prijsMax || ''
+      const jaar = f.jaarMin || ''
+      const km = f.kmMax || ''
+
+      // Marktplaats: bouw /f/ path met model + brandstof (Transmissie gaat in de hash!)
+      let fPath = ''
+      const merkModellen = marktplaatsIds.merken?.[merk] ?? {}
+      if (model && merkModellen[model]) {
+        const names = [model]
+        const ids = [merkModellen[model]]
+        if (brandstof && marktplaatsIds.brandstof?.[brandstof]) {
+          names.push(brandstof)
+          ids.push(marktplaatsIds.brandstof[brandstof])
+        }
+        fPath = `/f/${names.join('+')}/${ids.join('+')}/`
+      }
+
+      // Marktplaats filters in de hash (#f:ID1,ID2|OtherKey:Value)
+      const mpFilters = []
+      if (transmissie && marktplaatsIds.transmissie?.[transmissie]) {
+        mpFilters.push(marktplaatsIds.transmissie[transmissie])
+      }
+
+      const mpHashSections = []
+      if (mpFilters.length > 0) {
+        mpHashSections.push(`f:${mpFilters.join(',')}`)
+      }
+      if (f.prijsMin) mpHashSections.push(`PriceCentsFrom:${f.prijsMin * 100}`)
+      if (f.prijsMax) mpHashSections.push(`PriceCentsTo:${f.prijsMax * 100}`)
+      if (f.jaarMin) mpHashSections.push(`constructionYearFrom:${f.jaarMin}`)
+      if (f.kmMax) mpHashSections.push(`mileageTo:${+f.kmMax + 1}`)
+      
+      mpHashSections.push(`sortBy:SORT_INDEX`)
+      mpHashSections.push(`sortOrder:DECREASING`)
+
+      const mpHash = mpHashSections.join('|')
+      const mpUrl = merk
+        ? `https://www.marktplaats.nl/l/auto-s/${merk}${fPath || '/'}#${mpHash}`
+        : `https://www.marktplaats.nl/l/auto-s/#${mpHash}`
+
+      // AutoScout24
+      const asPath = merk ? (model ? `${merk}/${model}` : merk) : ''
+      let asQuery = 'sort=age&desc=1'
+      if (f.prijsMin) asQuery += `&pricefrom=${f.prijsMin}`
+      if (f.prijsMax) asQuery += `&priceto=${f.prijsMax}`
+      if (f.jaarMin) asQuery += `&fregfrom=${f.jaarMin}`
+      if (f.kmMax) asQuery += `&kmto=${f.kmMax}`
+
+      const asNl = `https://www.autoscout24.nl/lst/${asPath}?${asQuery}`
+      const asDe = `https://www.autoscout24.de/lst/${asPath}?${asQuery}`
+
+      // Gaspedaal
+      let gpQuery = []
+      if (f.prijsMin) gpQuery.push(`pmin=${f.prijsMin}`)
+      if (f.prijsMax) gpQuery.push(`pmax=${f.prijsMax}`)
+      if (f.jaarMin) gpQuery.push(`bmin=${f.jaarMin}`)
+      if (f.kmMax) gpQuery.push(`kmax=${f.kmMax}`)
+      gpQuery.push('srt=df-a')
+      const gpUrl = `https://www.gaspedaal.nl/${merk}/${model}?${gpQuery.join('&')}`
+
+      return { mpUrl, asNl, asDe, gpUrl }
+    }
+
+    function merkOptions(selected) {
+      let html = '<option value="">— Kies merk —</option>'
+      const merken = Object.keys(marktplaatsIds.merken || {}).sort()
+      for (const slug of merken) {
+        const lbl = AUTO_DATA[slug]?.label || slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+        const sel = slug === selected ? ' selected' : ''
+        html += `<option value="${slug}"${sel}>${lbl}</option>`
+      }
+      return html
+    }
+
+    function modelOptions(merk, selected) {
+      const modellen = Object.keys(marktplaatsIds.merken?.[merk] || {}).sort()
+      let html = '<option value="">— Alle modellen —</option>'
+      for (const m of modellen) {
+        const sel = m === selected ? ' selected' : ''
+        const lbl = m.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+        html += `<option value="${m}"${sel}>${lbl}</option>`
+      }
+      return html
+    }
+
+    function brandstofOptions(selected) {
+      let html = '<option value="">— Alle brandstof —</option>'
+      const opties = Object.keys(marktplaatsIds.brandstof || {}).sort()
+      for (const slug of opties) {
+        const lbl = slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+        const sel = slug === selected ? ' selected' : ''
+        html += `<option value="${slug}"${sel}>${lbl}</option>`
+      }
+      return html
+    }
+
+    function transmissieOptions(selected) {
+      let html = '<option value="">— Alle transmissie —</option>'
+      const opties = Object.keys(marktplaatsIds.transmissie || {}).sort()
+      for (const slug of opties) {
+        const lbl = slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+        const sel = slug === selected ? ' selected' : ''
+        html += `<option value="${slug}"${sel}>${lbl}</option>`
+      }
+      return html
+    }
+
+    function renderFilterLijst() {
+      const container = document.getElementById('filter-lijst')
+      if (!container) return
+      
+      if (!config.filters || config.filters.length === 0) {
+        container.innerHTML = `
+          <div style="padding:40px;text-align:center;color:var(--muted);background:var(--bg2);border-radius:12px;border:1px dashed var(--border);margin-top:16px;">
+            <div style="font-size:24px;margin-bottom:12px;">🔍 Geen actieve zoekfilters</div>
+            <p>Klik op de knop hierboven om je eerste zoekfilter toe te voegen.</p>
+          </div>`
+        return
+      }
+
+      container.innerHTML = config.filters.map((f, i) => {
+        const urls = bouwFilterURLs(f)
+        return `
+    <div class="filter-card" id="filter-${i}">
+      <button class="delete-filter" onclick="verwijderFilter(${i})">✕ Verwijder</button>
+      <div class="filter-card-grid">
+        <div class="form-field"><label>Merk</label>
+          <select onchange="updateMerk(${i},this.value)">${merkOptions(f.merk)}</select></div>
+        <div class="form-field"><label>Model</label>
+          <select id="model-select-${i}" onchange="updateFilter(${i},'model',this.value)">${modelOptions(f.merk, f.model)}</select></div>
+        <div class="form-field"><label>Brandstof</label>
+          <select onchange="updateFilter(${i},'brandstof',this.value)">${brandstofOptions(f.brandstof)}</select></div>
+        <div class="form-field"><label>Transmissie</label>
+          <select onchange="updateFilter(${i},'transmissie',this.value)">${transmissieOptions(f.transmissie)}</select></div>
+        <div class="form-field"><label>Prijs min (€)</label>
+          <input type="number" value="${f.prijsMin ?? ''}" oninput="updateFilter(${i},'prijsMin',+this.value)"></div>
+        <div class="form-field"><label>Prijs max (€)</label>
+          <input type="number" value="${f.prijsMax ?? ''}" oninput="updateFilter(${i},'prijsMax',+this.value)"></div>
+        <div class="form-field"><label>Bouwjaar min</label>
+          <input type="number" value="${f.jaarMin ?? ''}" oninput="updateFilter(${i},'jaarMin',+this.value)"></div>
+        <div class="form-field"><label>Max km</label>
+          <input type="number" value="${f.kmMax ?? ''}" oninput="updateFilter(${i},'kmMax',+this.value)"></div>
+      </div>
+      <div class="filter-sites" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span style="font-size:12px; color:var(--muted); margin-right:4px;">Platforms:</span>
+        <button class="btn ${f.site_marktplaats ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 12px; font-size:12px; border-radius:20px; ${!f.site_marktplaats ? 'opacity:0.6;' : ''}" onclick="toggleSite(${i}, 'site_marktplaats')">${f.site_marktplaats ? '✓' : '✕'} MP</button>
+        <button class="btn ${f.site_autoscout_nl ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 12px; font-size:12px; border-radius:20px; ${!f.site_autoscout_nl ? 'opacity:0.6;' : ''}" onclick="toggleSite(${i}, 'site_autoscout_nl')">${f.site_autoscout_nl ? '✓' : '✕'} AS NL</button>
+        <button class="btn ${f.site_autoscout_de ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 12px; font-size:12px; border-radius:20px; ${!f.site_autoscout_de ? 'opacity:0.6;' : ''}" onclick="toggleSite(${i}, 'site_autoscout_de')">${f.site_autoscout_de ? '✓' : '✕'} AS DE</button>
+        <button class="btn ${f.site_gaspedaal ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 12px; font-size:12px; border-radius:20px; ${!f.site_gaspedaal ? 'opacity:0.6;' : ''}" onclick="toggleSite(${i}, 'site_gaspedaal')">${f.site_gaspedaal ? '✓' : '✕'} GP</button>
+        <button class="btn ${f.site_mobile_de ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 12px; font-size:12px; border-radius:20px; ${!f.site_mobile_de ? 'opacity:0.6;' : ''}" onclick="toggleSite(${i}, 'site_mobile_de')">${f.site_mobile_de ? '✓' : '✕'} MOB</button>
+      </div>
+      <div class="filter-urls">
+        <div class="filter-urls-title">🔗 URLs die de scraper zal gebruiken</div>
+        <div class="filter-url-row">
+          <span class="filter-url-badge badge-mp">MP</span>
+          <a class="filter-url-link" href="${urls.mpUrl}" target="_blank">${urls.mpUrl}</a>
+        </div>
+        <div class="filter-url-row">
+          <span class="filter-url-badge badge-asnl">AS NL</span>
+          <a class="filter-url-link" href="${urls.asNl}" target="_blank">${urls.asNl}</a>
+        </div>
+        <div class="filter-url-row">
+          <span class="filter-url-badge badge-asde">AS DE</span>
+          <a class="filter-url-link" href="${urls.asDe}" target="_blank">${urls.asDe}</a>
+        </div>
+        <div class="filter-url-row">
+          <span class="filter-url-badge badge-gp">GP</span>
+          <a class="filter-url-link" href="${urls.gpUrl}" target="_blank">${urls.gpUrl}</a>
+        </div>
+      </div>
+    </div>`
+      }).join('')
+    }
+
+    function updateMerk(i, merk) {
+      config.filters[i].merk = merk
+      config.filters[i].model = ''
+      const modelSelect = document.getElementById('model-select-' + i)
+      if (modelSelect) modelSelect.innerHTML = modelOptions(merk, '')
+      updateFilterURLs(i)
+      slaConfigOp(true)
+    }
+
+    function toggleSite(i, siteKey) {
+      config.filters[i][siteKey] = !config.filters[i][siteKey]
+      renderFilterLijst()
+      slaConfigOp(true)
+    }
+
+    function updateFilter(i, key, value) {
+      config.filters[i][key] = value
+      updateFilterURLs(i)
+      slaConfigOp(true)
+    }
+
+    function updateFilterURLs(i) {
+      const card = document.getElementById('filter-' + i)
+      const urlsDiv = card?.querySelector('.filter-urls')
+      if (urlsDiv) {
+        const urls = bouwFilterURLs(config.filters[i])
+        urlsDiv.innerHTML = `
+          <div class="filter-urls-title">🔗 URLs die de scraper zal gebruiken</div>
+          <div class="filter-url-row">
+            <span class="filter-url-badge badge-mp">MP</span>
+            <a class="filter-url-link" href="${urls.mpUrl}" target="_blank">${urls.mpUrl}</a>
+          </div>
+          <div class="filter-url-row">
+            <span class="filter-url-badge badge-asnl">AS NL</span>
+            <a class="filter-url-link" href="${urls.asNl}" target="_blank">${urls.asNl}</a>
+          </div>
+          <div class="filter-url-row">
+            <span class="filter-url-badge badge-asde">AS DE</span>
+            <a class="filter-url-link" href="${urls.asDe}" target="_blank">${urls.asDe}</a>
+          </div>
+          <div class="filter-url-row">
+            <span class="filter-url-badge badge-gp">GP</span>
+            <a class="filter-url-link" href="${urls.gpUrl}" target="_blank">${urls.gpUrl}</a>
+          </div>`
+      }
+    }
+
+    async function verwijderFilter(i) {
+      if (!confirm('Dit zoekfilter verwijderen?')) return
+      const filter = config.filters[i]
+      if (filter._id) {
+        const r = await apiFetch(`/api/filters/${filter._id}`, { method: 'DELETE' }).then(r => r.json()).catch(() => ({}))
+        if (!r.ok) { toast('Verwijderen mislukt', true); return }
+      }
+      config.filters.splice(i, 1)
+      renderFilterLijst()
+      toast('✓ Filter verwijderd')
+    }
+
+    async function voegFilterToe() {
+      const r = await apiFetch('/api/filters', {
+        method: 'POST',
+        body: JSON.stringify({ naam: 'Nieuwe zoekopdracht', merk: '', model: '' })
+      }).then(r => r.json()).catch(() => null)
+
+      if (r && r.id) {
+        config.filters.push({
+          _id: r.id, merk: '', model: '', prijsMin: 0, prijsMax: 30000,
+          jaarMin: 2010, kmMax: 200000, naam: r.naam || '', actief: true,
+          site_marktplaats: true, site_autoscout_nl: true, site_autoscout_de: true,
+          site_gaspedaal: true, site_mobile_de: true
+        })
+        renderFilterLijst()
+        toast('✓ Nieuw filter aangemaakt')
+      } else {
+        toast(r?.error || 'Filter aanmaken mislukt', true)
+      }
+    }
+
+    async function slaConfigOp(silent = false) {
+      // Update elk filter via PATCH
+      for (const f of config.filters) {
+        if (!f._id) continue
+        await apiFetch(`/api/filters/${f._id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            merk: f.merk, model: f.model, brandstof: f.brandstof,
+            transmissie: f.transmissie, prijs_min: f.prijsMin || null,
+            prijs_max: f.prijsMax || null, jaar_min: f.jaarMin || null,
+            km_max: f.kmMax || null, actief: f.actief !== false,
+            site_marktplaats: f.site_marktplaats !== false,
+            site_autoscout_nl: f.site_autoscout_nl !== false,
+            site_autoscout_de: f.site_autoscout_de !== false,
+            site_gaspedaal: f.site_gaspedaal !== false,
+            site_mobile_de: f.site_mobile_de !== false
+          })
+        })
+      }
+      if (!silent) toast('✓ Filters opgeslagen — herstart de scraper om ze te activeren')
+    }
+
+    // ── Max concurrent beheer ─────────────────────────────────────
+    function updateMaxConcurrent(val) {
+      val = Math.max(1, Math.min(12, val || 1))
+      config.maxConcurrent = val
+      updateMaxConcurrentUI(val)
+    }
+
+    function updateMaxConcurrentUI(val) {
+      const slider = document.getElementById('max-concurrent-slider')
+      const input = document.getElementById('max-concurrent-input')
+      const ram = document.getElementById('ram-estimate')
+      const tasks = document.getElementById('tasks-per-run')
+      if (slider) slider.value = val
+      if (input) input.value = val
+      if (ram) ram.textContent = `~${(val * 0.25).toFixed(1)} GB`
+      if (tasks) {
+        const aantalFilters = config.filters?.length ?? 0
+        const totaalTaken = aantalFilters * 3
+        tasks.textContent = `${totaalTaken} taken (${aantalFilters} filter${aantalFilters !== 1 ? 's' : ''} × 3 platforms)`
+      }
+    }
+
+    async function slaMaxConcurrentOp() {
+      // maxConcurrent is nu niet meer in de config, gewoon herstart triggeren
+      toast('✓ Instellingen opgeslagen — scraper wordt herstart...')
+      scraperActie('start')
+    }
+
+    // ── Discovery Polling ─────────────────────────────────────────
+    let discoveryInterval = null
+
+    async function startDiscovery() {
+      const res = await apiFetch('/api/marktplaats-ids/discover', { method: 'POST' }).then(r => r.json())
+      if (!res.ok) {
+        alert(res.error)
+        return
+      }
+      
+      document.getElementById('discovery-modal').style.display = 'flex'
+      document.getElementById('discovery-sluit-btn').disabled = true
+      document.getElementById('discovery-status').innerText = 'Bezig...'
+      document.getElementById('discovery-status').style.background = 'var(--amber-dim)'
+      document.getElementById('discovery-status').style.color = 'var(--amber)'
+      document.getElementById('discovery-log').innerText = 'Starten...\n'
+      
+      pollDiscovery()
+      discoveryInterval = setInterval(pollDiscovery, 2000)
+    }
+
+    async function pollDiscovery() {
+      try {
+        const res = await apiFetch('/api/marktplaats-ids/discover-status').then(r => r.json())
+        const logBox = document.getElementById('discovery-log')
+        logBox.innerText = res.log || 'Wachten op output...'
+        logBox.scrollTop = logBox.scrollHeight
+
+        if (!res.bezig && res.log.length > 0) {
+          clearInterval(discoveryInterval)
+          document.getElementById('discovery-sluit-btn').disabled = false
+          document.getElementById('discovery-status').innerText = 'Klaar'
+          document.getElementById('discovery-status').style.background = 'rgba(46,160,67,0.1)'
+          document.getElementById('discovery-status').style.color = 'var(--green)'
+          // Reload the config silently to get the new IDs
+          laadConfig()
+        }
+      } catch (e) {
+        console.error('Fout bij pollen discovery status:', e)
+      }
+    }
+
+    function sluitDiscovery() {
+      document.getElementById('discovery-modal').style.display = 'none'
+    }
+
+    // ── Init (wordt aangeroepen vanuit startDashboard) ───────────
+    // laadConfig, laadAdvertenties, laadStats, laadScraperStatus
+    // worden nu aangeroepen vanuit startDashboard() hierboven
+  </script>
+</body>
+
+</html>
